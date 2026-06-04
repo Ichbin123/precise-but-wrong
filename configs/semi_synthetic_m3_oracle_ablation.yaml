@@ -1,0 +1,159 @@
+experiment:
+  name: semisynth_mimic_M3_oa_v8_oracle_ablation
+  seed: 42
+  device: cuda
+  output_dir: ./outputs
+  use_wandb: false
+data:
+  data_root: /path/to/mimic-iv-3.1
+  mimic_path: /path/to/mimic-iv-3.1
+  cohort: icu_adults
+  min_los_hours: 24
+  max_cohort_size: 2000
+  max_neighbors_per_node: 20
+  seed: 42
+  time_unit: day
+  max_timesteps: 14
+  outcome_horizon: 7
+  cache_path: ./outputs/cache/mimic_v31
+  beta_treat: 0.8
+  beta_spillover: 0.6
+  beta_covariate: 0.5
+  noise_std: 0.5
+model:
+  hidden_dim: 128
+  n_gnn_layers: 2
+  gnn_type: gcn
+  temporal_type: gru
+  dropout: 0.2
+  outcome_head_type: structural_spillover
+  use_x_skip: true
+train:
+  n_folds: 5
+  epochs: 250
+  prop_epochs: 40
+  batch_size: 128
+  lr: 0.001
+  weight_decay: 5.0e-05
+  early_stop_patience: 30
+  val_every: 1
+  val_frac: 0.2
+  pos_weight: 1.0
+  use_focal_loss: false
+  focal_gamma: 2.0
+  focal_alpha: 0.75
+  early_stop_metric: brier
+  warmup_epochs: 30
+  outcome_lr_multiplier: 3.0
+  beta_kl_weight: 0.2
+  use_m3_oracle_spillover_aux: true
+  spillover_aux_g_low: 0.2
+  spillover_aux_g_high: 0.4
+  spillover_aux_a_values:
+  - 0.0
+  - 1.0
+  spillover_aux_logit_weight: 2.0
+  spillover_aux_prob_weight: 25.0
+  direct_aux_logit_weight: 0.25
+  normalize_spillover_aux_terms: true
+  spillover_aux_in_early_stop: true
+estimator:
+  estimands:
+  - DATE
+  - SATE
+  - TATE
+  exposure_levels:
+  - 0.1
+  - 0.2
+  - 0.3
+  - 0.4
+  trim_eps: 0.2
+  max_weight_clip: 10.0
+  use_hajek: true
+  use_hajek_for_sate: true
+  ess_warn_frac: 0.1
+  min_ess_frac_for_dr: 0.03
+  conformal_alpha: 0.1
+  bootstrap_reps: 500
+  sate_g_high: 0.4
+  sate_g_low: 0.2
+  tate_g_treat: 0.4
+  tate_g_ctrl: 0.2
+  kernel_bandwidth: 0.28
+  use_reflection_kernel: true
+  sate_use_gcomp_for_a0: false
+  cluster_se: true
+  adaptive_clip: true
+  adaptive_clip_quantile: 0.98
+  sate_a0_overlap_trim: 0.15
+  overlap_policy:
+    enabled: true
+    mode: local_shift
+    quantile_low: 0.25
+    quantile_high: 0.75
+    shift_delta: 0.15
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+  stabilized_dr:
+    enabled: true
+    replace_dr: true
+    target_ess_frac: 0.08
+    clip_threshold: 0.05
+    min_lambda: 0.0
+    max_lambda: 1.0
+    apply_to_date: false
+    apply_to_sate: true
+    apply_to_tate: false
+    apply_to_policy_spillover: true
+    apply_to_policy_tate: true
+    date_max_lambda: 0.5
+    sate_max_lambda: 0.5
+    tate_max_lambda: 0.75
+    policy_spillover_max_lambda: 0.25
+    policy_tate_max_lambda: 0.6
+    date_target_ess_frac: 0.06
+  overlap_policy_grid:
+  - name: q20_q80_d20
+    mode: local_shift
+    quantile_low: 0.2
+    quantile_high: 0.8
+    shift_delta: 0.2
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+  - name: q25_q75_d20
+    mode: local_shift
+    quantile_low: 0.25
+    quantile_high: 0.75
+    shift_delta: 0.2
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+  - name: q20_q80_d15
+    mode: local_shift
+    quantile_low: 0.2
+    quantile_high: 0.8
+    shift_delta: 0.15
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+baselines:
+  run:
+  - naive_dr
+  - static_graph_dr
+  - logistic_regression
+sanity:
+  raise_on_oob_for_binary_y: false
+  y_mean_observed: null
+reporting:
+  primary_estimands:
+  - POLICY.OP_TATE
+  - POLICY.q20_q80_d20__OP_TATE
+  - POLICY.q25_q75_d20__OP_TATE
+  - POLICY.q20_q80_d15__OP_TATE
+  - DATE
+  - TATE
+  secondary_estimands:
+  - POLICY.OSATE_a1
+  - POLICY.q20_q80_d15__OSATE_a1
+  - SATE.a=1_g1=0.4_g0=0.2
+  diagnostic_estimands:
+  - POLICY.OSATE_a0
+  - SATE.a=0_g1=0.4_g0=0.2
