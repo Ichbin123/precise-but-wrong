@@ -77,10 +77,6 @@ bash scripts/run_all.sh
 
 Generated outputs are written to `outputs/`, `tables/`, and `figures/`. These directories are ignored by Git.
 
-## Manuscript status
-
-Manuscript in preparation for conference submission.
-
 ## License
 
 Apache License 2.0.
