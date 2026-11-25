@@ -57,12 +57,8 @@ Tested locally with Python 3.13.5. No downloaded data or GPU is required for the
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-verified.txt
-make verify
-make figures
+python -m pip install -r requirements.txt
 ```
-
-`make verify` runs the retained Twitch tests, two executable theory suites and a small synthetic smoke test. `make figures` rebuilds the four README result figures in `generated/figures/`. The smoke test is a software check, not scientific evidence.
 
 For GNN tests, install PyTorch (CPU is sufficient) in addition to the main environment and run `make gnn-test`. For full GNN training, use the separate [historical GNN environment](gnn_pipeline/ENVIRONMENT.json) and [dependency lock](gnn_pipeline/requirements-lock.txt).
 
@@ -79,12 +75,7 @@ precise-but-wrong-lite/
 │   ├── code/              # Oracle and paired LC/LL experiment runners
 │   └── theory_verification/
 ├── real_data/             # Cai study build, anchoring and reallocation
-├── outputs/               # Compact aggregate simulation summaries
-├── results/real_data/     # Aggregate field-study results
 ├── assets/                # README figures and banner
-├── scripts/               # Figure regeneration
-├── docs/                  # Reproduction and verification notes
-└── Makefile               # Quick checks and figure generation
 ```
 
 ## Experiment entry points
@@ -101,11 +92,3 @@ precise-but-wrong-lite/
 | Field study | [`real_data/`](real_data/) |
 
 See [reproduction.md](docs/reproduction.md) for commands, required datasets and experiment-specific limitations.
-
-## Scope and reuse
-
-The compact release preserves core experimental implementations and selected aggregate results. It is **not** the full paper-artifact archive: row-level simulation outputs, historical runs, archive-integrity utilities and the full paper table reconstruction pipeline are omitted. Original archived selection reconstruction requires the full release or newly generated row-level results. The matched oracle rerun and original oracle archive are distinct. No raw household, Twitch or credentialed health data are redistributed. MIMIC-IV is included only as an aggregate negative-audit case, not causal-effect evidence.
-
-Code: [MIT](LICENSE). Author-created aggregate data and figures: [data license](DATA_LICENSE.md). Provider data remain subject to their original terms. See [verification notes](docs/verification.md).
-
-For reuse, cite *Precise but Wrong: Resolution and Magnitude of the Doubly Robust Correction in Network Spillover Estimation*. Formal bibliographic metadata can be added when available. No publication or acceptance status is asserted here.
