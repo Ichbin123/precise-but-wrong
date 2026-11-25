@@ -1,0 +1,68 @@
+# Synthetic experiment configuration used by scripts/run_synthetic.py
+# All keys can be overridden from the command line with Hydra-style syntax.
+# The default synthetic setting uses the simple outcome head and binary
+# cross-entropy because the generated outcome is approximately balanced.
+# Alternative decomposed outcome heads and focal loss can be enabled for
+# sensitivity analyses. Exposure targets remain inside the support boundary.
+
+experiment:
+  name: "synthetic_er_dr_dgnn"
+  seed: 42
+  device: "cuda"
+  output_dir: "./outputs"
+  use_wandb: false
+
+data:
+  graph_type: "erdos_renyi"
+  n_nodes: 300
+  n_timesteps: 12
+  edge_prob: 0.05
+  rewire_prob: 0.10
+  covariate_dim: 8
+  history_lag: 3
+  outcome_horizon: 1
+  beta_treat: 0.8
+  beta_spillover: 0.6
+  beta_covariate: 0.5
+
+model:
+  hidden_dim: 64
+  n_gnn_layers: 2
+  gnn_type: "gat"
+  temporal_type: "gru"
+  dropout: 0.1
+  outcome_head_type: "simple"   # balanced synthetic outcome
+                                # optional: "r_learner"
+
+train:
+  n_folds: 5
+  epochs: 30
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  early_stop_patience: 5
+  pos_weight: 1.0
+  use_focal_loss: false         # off for balanced synthetic data
+  focal_gamma: 2.0
+  early_stop_metric: "loss"
+
+estimator:
+  estimands: ["DATE", "SATE", "TATE"]
+  exposure_levels:
+    - 0.1
+    - 0.3
+    - 0.5
+    - 0.7
+  trim_eps: 0.05
+  conformal_alpha: 0.10
+  bootstrap_reps: 200
+  sate_g_high: 0.7
+  sate_g_low: 0.1
+  tate_g_treat: 0.7
+  tate_g_ctrl: 0.1
+
+baselines:
+  run:
+    - "naive_dr"
+    - "static_graph_dr"
+    - "logistic_regression"

@@ -1,0 +1,103 @@
+# Diagnostic-calibration base config for OA-DR-DGNN (Path A centerpiece).
+# The base condition (C0) is the CLEAN / identified DGP: only measured confounding,
+# real spillover through the OBSERVED graph, good overlap. The driver
+# (scripts/run_diagnostic_calibration.py) toggles conditions C1-C4 on top of this
+# via --set overrides. No MIMIC access is required.
+#
+# NOTE vs configs/synthetic.yaml: this file ADDS an estimator.overlap_policy block so
+# that OP-TATE (the paper's primary estimand) is computed on synthetic runs, plus the
+# two new DGP knobs (latent_confounder, latent_spillover_graph), both OFF by default.
+
+experiment:
+  name: "calib_oa_dr_dgnn"
+  seed: 42
+  device: "cuda"          # set to "cpu" if no GPU (much slower)
+  output_dir: "./outputs/calib"
+  use_wandb: false
+
+data:
+  graph_type: "erdos_renyi"
+  n_nodes: 600
+  n_timesteps: 12
+  edge_prob: 0.06
+  rewire_prob: 0.10
+  covariate_dim: 6
+  history_lag: 3
+  outcome_horizon: 1
+  beta_treat: 0.8
+  beta_spillover: 0.9
+  beta_covariate: 0.5
+
+  # --- NEW knobs (see modified src/data/synthetic.py). Both OFF for C0. ---
+  latent_confounder:          # condition C1 toggles enabled=true
+    enabled: false
+    w_treatment: 1.4          # U -> treatment-assignment logit
+    beta_outcome: 1.6         # U -> outcome logit
+    rho: 0.85                 # AR(1) persistence (keeps future treatment informative)
+  latent_spillover_graph:     # condition C2 toggles enabled=true
+    enabled: false
+
+model:
+  hidden_dim: 64
+  n_gnn_layers: 2
+  gnn_type: "gcn"
+  temporal_type: "gru"
+  dropout: 0.1
+  outcome_head_type: "r_learner"
+  use_x_skip: true
+
+train:
+  n_folds: 5
+  epochs: 60
+  batch_size: 128
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  early_stop_patience: 10
+  val_every: 1
+  val_frac: 0.2
+  pos_weight: 1.0
+  use_focal_loss: false
+  early_stop_metric: "loss"
+  warmup_epochs: 0
+  outcome_lr_multiplier: 2.0
+
+estimator:
+  estimands: ["DATE", "SATE", "TATE"]
+  exposure_levels: [0.2, 0.3, 0.4, 0.5]
+  trim_eps: 0.15
+  max_weight_clip: 15.0
+  use_hajek: true
+  use_hajek_for_sate: true
+  ess_warn_frac: 0.10
+  min_ess_frac_for_dr: 0.03
+  conformal_alpha: 0.10
+  bootstrap_reps: 300
+  sate_g_high: 0.4
+  sate_g_low: 0.2
+  tate_g_treat: 0.4
+  tate_g_ctrl: 0.2
+  kernel_bandwidth: 0.30
+  use_reflection_kernel: true
+  cluster_se: true
+  adaptive_clip: true
+  adaptive_clip_quantile: 0.98
+
+  # --- Primary overlap-adaptive policy (produces POLICY.OP_TATE) ---
+  overlap_policy:
+    enabled: true
+    mode: local_shift
+    quantile_low: 0.25
+    quantile_high: 0.75
+    shift_delta: 0.15
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+
+baselines:
+  run:
+    - "naive_dr"
+    - "static_graph_dr"
+    - "logistic_regression"
+
+sanity:
+  raise_on_oob_for_binary_y: false
+  y_mean_observed: null

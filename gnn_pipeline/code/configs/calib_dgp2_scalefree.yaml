@@ -1,0 +1,111 @@
+# =====================================================================
+# DGP2-A  (second DGP for the overlap-variance frontier universality test)
+# =====================================================================
+# Identical to configs/calib_base.yaml EXCEPT the `data:` block, which swaps
+# the graph FAMILY (Erdos-Renyi -> Barabasi-Albert scale-free, with hubs and a
+# power-law degree distribution), changes DENSITY and DYNAMICS, and raises the
+# outcome noise. Everything downstream (estimator, overlap_policy, model, train)
+# is unchanged, so the frontier + ceiling should reproduce on a structurally
+# different graph if the phenomenon is estimand-level rather than DGP-specific.
+#
+# Run it with the SAME sweep the base DGP used (see run_06_frontier_dgp2_scalefree.sh):
+# --set data.beta_spillover=<b> estimator.kernel_bandwidth=<h> sweeps the frontier.
+#
+# NOTE on edge_prob under Barabasi-Albert: synthetic.py interprets edge_prob as the
+# BA attachment parameter m when graph_type=barabasi_albert
+#   (m = round(edge_prob * n) if edge_prob<1 else int(edge_prob)).
+# edge_prob: 3  ->  m=3  ->  mean degree ~6 (a sparse scale-free graph with hubs),
+# deliberately different from the base ER graph (edge_prob 0.06-0.08, ~degree 36-48).
+
+experiment:
+  name: "calib_oa_dr_dgnn_dgp2_scalefree"
+  seed: 42
+  device: "cuda"          # set to "cpu" if no GPU
+  output_dir: "./outputs/calib_dgp2_scalefree"
+  use_wandb: false
+
+data:
+  graph_type: "barabasi_albert"   # <-- CHANGED: scale-free instead of erdos_renyi
+  n_nodes: 600
+  n_timesteps: 12
+  edge_prob: 3                     # <-- interpreted as BA m=3 (mean degree ~6)
+  rewire_prob: 0.15                # <-- CHANGED: faster graph dynamics
+  covariate_dim: 6
+  history_lag: 3
+  outcome_horizon: 1
+  beta_treat: 0.8
+  beta_spillover: 0.9              # swept by the runner
+  beta_covariate: 0.5
+
+  # DGP violation knobs OFF for the clean frontier DGP (as in calib_base C0).
+  latent_confounder:
+    enabled: false
+    w_treatment: 1.4
+    beta_outcome: 1.6
+    rho: 0.85
+  latent_spillover_graph:
+    enabled: false
+
+model:
+  hidden_dim: 64
+  n_gnn_layers: 2
+  gnn_type: "gcn"
+  temporal_type: "gru"
+  dropout: 0.1
+  outcome_head_type: "r_learner"
+  use_x_skip: true
+
+train:
+  n_folds: 5
+  epochs: 60
+  batch_size: 128
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  early_stop_patience: 10
+  val_every: 1
+  val_frac: 0.2
+  pos_weight: 1.0
+  use_focal_loss: false
+  early_stop_metric: "loss"
+  warmup_epochs: 0
+  outcome_lr_multiplier: 2.0
+
+estimator:
+  estimands: ["DATE", "SATE", "TATE"]
+  exposure_levels: [0.2, 0.3, 0.4, 0.5]
+  trim_eps: 0.15
+  max_weight_clip: 15.0
+  use_hajek: true
+  use_hajek_for_sate: true
+  ess_warn_frac: 0.10
+  min_ess_frac_for_dr: 0.03
+  conformal_alpha: 0.10
+  bootstrap_reps: 300
+  sate_g_high: 0.4
+  sate_g_low: 0.2
+  tate_g_treat: 0.4
+  tate_g_ctrl: 0.2
+  kernel_bandwidth: 0.30           # swept by the runner
+  use_reflection_kernel: true
+  cluster_se: true
+  adaptive_clip: true
+  adaptive_clip_quantile: 0.98
+
+  overlap_policy:
+    enabled: true
+    mode: local_shift
+    quantile_low: 0.25
+    quantile_high: 0.75
+    shift_delta: 0.15
+    min_effective_delta: 0.03
+    clip_eps: 0.02
+
+baselines:
+  run:
+    - "naive_dr"
+    - "static_graph_dr"
+    - "logistic_regression"
+
+sanity:
+  raise_on_oob_for_binary_y: false
+  y_mean_observed: null
