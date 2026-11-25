@@ -1,0 +1,30 @@
+# Cai, de Janvry and Sadoulet (2015), AEJ: Applied 7(2):81-108; public data doi:10.7910/DVN/CXDJM0.
+# Build the analysis file first:  python real_data/build_cai2015.py --src <folder with the .dta or .tab files>
+# The build reproduces rawnet.do and checks the published Table 2, column 2 coefficient (.2911852, N = 1255).
+# Endpoints and bandwidths were fixed from the exposure distribution alone, before any outcome was analysed.
+name: cai2015
+data_file: data/raw/cai2015/cai2015_analysis.csv
+sample_query: "delay == 1 and info_none == 1"   # second-round households without take-up information (the paper's sample)
+outcome: takeup_survey                          # insurance take-up, 0/1
+treatment: intensive                            # own intensive information session, randomized
+treated_value: 1
+exposure: network_rate_preintensive             # share of named friends in a first-round intensive session, randomized
+cluster: village                                # administrative village: 99.2% of friendship links stay inside it
+covariates: [male, age, agpop, ricearea_2010, literacy, risk_averse, disaster_prob]   # the paper's controls
+categorical_covariates: [network_obs, region]   # number of friends named (the paper's friend* dummies), region
+arms: [0, 1]                                    # 0 = simple session, 1 = intensive session
+g_lo: 0.0                                       # exposure-available sample (N=1274): 591 at 0 and 170 at 0.4; complete cases (N=1255): 578 and 166
+g_hi: 0.4
+bandwidths: [0.05, 0.10, 0.15, 0.20, 0.30]      # rho = h / sd(G), sd(G) = .177: .28 to 1.7
+reference_bandwidth: 0.10                       # OA-HT reported at kappa = 4
+propensity: design                              # village share of intensive sessions (randomized within village)
+outcome_basis: default
+folds: 2
+split_seeds: 10
+qmax: 2
+delta: 0.2
+clip: 80.0
+placebo_outcomes: [age, agpop, ricearea_2010, literacy, male]   # pre-determined household characteristics
+permutation:
+  reps: 200
+  strata: [village, network_obs]                # permute exposure among households of the same village and network size
